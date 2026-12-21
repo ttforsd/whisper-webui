@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Whisper Web UI</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <script id="bootstrap" type="application/json">{{ bootstrap|tojson }}</script>
+
+  <header class="topbar">
+    <div class="brand">
+      <h1>Whisper Web UI</h1>
+      <span class="subtitle">Speech to text via an OpenAI-compatible Whisper API (Groq by default)</span>
+    </div>
+    <div class="topbar-actions">
+      <span id="key-status" class="pill">…</span>
+      <button id="open-settings" type="button" class="btn">Settings</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="alert-banner" class="alert hidden" role="alert"></div>
+
+    <section class="card" id="source-card">
+      <h2>1. Choose audio or video</h2>
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab active" data-source-tab="upload">Upload file</button>
+        <button type="button" class="tab" data-source-tab="url">From URL</button>
+      </div>
+      <div id="tab-upload" class="tab-panel">
+        <input type="file" id="file-input"
+               accept="audio/*,video/*,.mkv,.webm,.m4a,.flac,.ogg,.wav,.mp3,.mp4,.mov,.ts">
+        <p class="hint">Audio or video files. Video tracks are stripped and audio is compressed to fit the provider's upload limit before transcription.</p>
+        <div id="upload-progress" class="progress hidden">
+          <div class="progress-bar"><div id="upload-progress-fill" class="progress-fill"></div></div>
+          <span id="upload-progress-text" class="progress-text"></span>
+        </div>
+      </div>
+      <div id="tab-url" class="tab-panel hidden">
+        <div class="url-row">
+          <input type="url" id="url-input" placeholder="https://www.youtube.com/watch?v=… or https://example.com/audio.mp3">
+        </div>
+        <div class="url-actions">
+          <button type="button" id="url-submit" class="btn primary">Load for transcription</button>
+          <button type="button" id="formats-btn" class="btn">Download video…</button>
+        </div>
+        <p class="hint">YouTube, Vimeo and SoundCloud links are handled by the built-in yt-dlp library. “Download video…” lets you pick a video format and save the file. Other URLs are fetched directly (public internet addresses only).</p>
+      </div>
+    </section>
+
+    <section class="card hidden" id="format-card">
+      <h2>Download video from URL</h2>
+      <div id="format-title" class="preflight-source"></div>
+      <label>Format
+        <select id="format-select"></select>
+      </label>
+      <p class="hint">Video-only formats are merged with the best audio track (uses FFmpeg). The downloaded file stays on the server until you save it or it expires.</p>
+      <div class="start-row">
+        <button type="button" id="format-cancel-btn" class="btn">Cancel</button>
+        <button type="button" id="format-download-btn" class="btn primary">Download video</button>
+      </div>
+    </section>
+
+    <section class="card hidden" id="preflight-card">
+      <h2>2. Pre-flight summary</h2>
+      <div id="preflight-source" class="preflight-source"></div>
+      <dl class="stats" id="preflight-stats"></dl>
+      <div id="preflight-plan" class="plan-line"></div>
+      <ul id="preflight-warnings" class="warnings"></ul>
+    </section>
+
+    <section class="card hidden" id="options-card">
+      <h2>3. Options</h2>
+      <div class="options-grid">
+        <label>Model
+          <select id="model-select"></select>
+        </label>
+        <label>Language
+          <select id="language-select"></select>
+        </label>
+      </div>
+      <div class="speedup-box">
+        <label class="checkbox"><input type="checkbox" id="speedup-enabled"> Speed up the audio (FFmpeg atempo)</label>
+        <label class="inline">Factor
+          <input type="number" id="speedup-factor" min="1" step="0.1" value="1.5">
+        </label>
+        <p class="hint">Speeding up shortens the audio so long recordings fit the provider's duration and size limits. Accuracy can drop, and subtitle timestamps are scaled back to the original duration automatically.</p>
+        <div id="plan-preview" class="plan-line"></div>
+      </div>
+      <div class="start-row">
+        <button type="button" id="start-btn" class="btn primary">Start transcription</button>
+      </div>
+    </section>
+
+    <section class="card hidden" id="progress-card">
+      <h2>4. Progress</h2>
+      <ol class="steps" id="progress-steps">
+        <li data-step="downloading">Downloading</li>
+        <li data-step="inspecting">Inspecting</li>
+        <li data-step="preprocessing">Preprocessing</li>
+        <li data-step="transcribing">Transcribing</li>
+        <li data-step="formatting">Formatting</li>
+      </ol>
+      <div class="progress">
+        <div class="progress-bar"><div id="job-progress-fill" class="progress-fill"></div></div>
+      </div>
+      <p id="job-detail" class="detail"></p>
+      <div id="rate-limit-info"></div>
+      <button type="button" id="cancel-btn" class="btn danger hidden">Cancel</button>
+    </section>
+
+    <section class="card hidden" id="result-card">
+      <h2>5. Result</h2>
+      <div id="result-meta" class="result-meta"></div>
+      <div id="transcript-result-area">
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab active" data-result-tab="text">Plain text</button>
+          <button type="button" class="tab" data-result-tab="srt">SRT subtitles</button>
+        </div>
+        <pre id="result-pre" class="result-pre"></pre>
+        <div class="result-actions">
+          <button type="button" id="copy-btn" class="btn">Copy</button>
+          <button type="button" id="download-btn" class="btn">Download .txt</button>
+        </div>
+      </div>
+      <div id="download-result" class="download-result hidden">
+        <a id="save-video-link" class="btn primary" href="#" download>Save video file</a>
+      </div>
+    </section>
+
+    <div id="new-job-row" class="center hidden">
+      <button type="button" id="new-job-btn" class="btn">Start another</button>
+    </div>
+  </main>
+
+  <dialog id="settings-dialog">
+    <form method="dialog" id="settings-form">
+      <h2>Settings</h2>
+      <label for="api-key-input">API key
+        <input type="password" id="api-key-input" autocomplete="off" spellcheck="false" placeholder="Paste your Groq API key">
+      </label>
+      <p class="hint" id="api-key-hint">Stored in an encrypted, HttpOnly cookie in this browser only.</p>
+      <div class="dialog-actions">
+        <button type="button" id="save-key-btn" class="btn primary">Save</button>
+        <button type="button" id="clear-key-btn" class="btn danger">Clear key</button>
+      </div>
+      <details class="advanced">
+        <summary>Advanced</summary>
+        <label for="base-url-input">Base URL (OpenAI-compatible endpoint)
+          <input type="url" id="base-url-input" spellcheck="false" placeholder="https://api.groq.com/openai/v1">
+        </label>
+        <label for="settings-model-select">Default model
+          <select id="settings-model-select"></select>
+        </label>
+        <p class="hint">Change the base URL to use another OpenAI-compatible transcription server (http or https, including local servers).</p>
+      </details>
+      <div class="dialog-actions end">
+        <button type="button" id="close-settings-btn" class="btn">Close</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
