@@ -57,7 +57,7 @@ browser).
 ## Docker
 
 A multi-arch image (**linux/amd64** + **linux/arm64**) is published to GHCR by
-GitHub Actions on every `main` push or `v*` tag:
+GitHub Actions on every `main` push or `v*` tag (markdown-only pushes are skipped):
 
 ```
 ghcr.io/ttforsd/whisper-webui:latest
