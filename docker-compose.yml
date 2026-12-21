@@ -1,0 +1,23 @@
+services:
+  whisper-webui:
+    image: ghcr.io/ttforsd/whisper-webui:latest
+    # To build from this checkout instead of pulling the published image:
+    # build: .
+    ports:
+      - "8000:8000"
+    environment:
+      APP_ENV: production
+      # Set APP_SECRET in your shell or in a .env file next to this compose file:
+      #   APP_SECRET=$(openssl rand -hex 32)
+      APP_SECRET: ${APP_SECRET:?Set APP_SECRET (a long random string) before running docker compose}
+      # COOKIE_SECURE: auto                  # Secure cookie only when served over HTTPS
+      # GROQ_BASE_URL: https://api.groq.com/openai/v1
+      # GROQ_MAX_UPLOAD_MB: "25"
+      # YTDLP_COOKIES_FILE: /cookies/cookies.txt
+    # volumes:
+    #   - whisper-tmp:/tmp/whisper-webui
+    #   - ./cookies.txt:/cookies/cookies.txt:ro
+    restart: unless-stopped
+
+# volumes:
+#   whisper-tmp:

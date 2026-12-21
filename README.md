@@ -34,12 +34,12 @@ or **timestamp-corrected SRT**.
 
 - Python **3.11+**
 - **ffmpeg** and **ffprobe** on `PATH` (e.g. `brew install ffmpeg`, `apt install ffmpeg`)
-- **yt-dlp** — installed as a Python package by `requirements.txt` and imported
+- **yt-dlp** — installed as `yt-dlp[default]` by `requirements.txt` and imported
   as a library, so the app always uses the bundled version (no system `yt-dlp`
-  binary is looked up on `PATH`). For YouTube downloads yt-dlp may fetch a small
-  JS challenge-solver component from GitHub (`YTDLP_REMOTE_COMPONENTS=ejs:github`,
-  the yt-dlp-recommended default) and uses a JavaScript runtime if one is
-  installed (`deno` or `node`).
+  binary is looked up on `PATH`). The `[default]` extra bundles the EJS
+  challenge-solver package (`yt-dlp-ejs`); a JavaScript runtime (`deno`, or
+  `node`) is still needed for YouTube JS challenges. `YTDLP_REMOTE_COMPONENTS`
+  (default `ejs:github`) remains available as a fallback.
 - No Node.js needed for the frontend (the frontend is a single vanilla-JS page).
 
 ## Setup
@@ -81,6 +81,43 @@ Then open `http://<server-ip>:8000` (or `http://localhost:8000`).
 Without `APP_ENV=development`, an unset `APP_SECRET` makes startup fail. In
 development an ephemeral secret is generated with a warning — saved keys are
 forgotten when the server restarts.
+
+## Docker
+
+A multi-architecture image (**linux/amd64** + **linux/arm64**) is built by
+GitHub Actions (`.github/workflows/docker.yml`, using QEMU + Buildx) and
+published to GitHub Container Registry when `main` is pushed or a `v*` tag is
+pushed:
+
+```
+ghcr.io/ttforsd/whisper-webui:latest
+```
+
+The image bundles FFmpeg/ffprobe, Deno (yt-dlp's JS runtime) and `yt-dlp[default]`
+(including the EJS challenge solver). No `.env` or API key is baked into it.
+
+Build and run locally:
+
+```bash
+docker build -t whisper-webui .
+docker run --rm -p 8000:8000 -e APP_SECRET="$(openssl rand -hex 32)" whisper-webui
+```
+
+Or use the example compose file (pulls the published image by default):
+
+```bash
+export APP_SECRET="$(openssl rand -hex 32)"   # or put it in a .env next to docker-compose.yml
+docker compose up -d
+```
+
+Notes:
+- `APP_SECRET` is required in production mode. For local trials set
+  `APP_ENV=development` and `api_token=<key>` instead (server-side fallback).
+- Temp files live under `/tmp/whisper-webui` inside the container; see the
+  commented volume in `docker-compose.yml` to put them elsewhere.
+- Run a single worker (the image's default command does); jobs are in memory.
+- Published tags: `latest` and `main` (default branch push), the git tag plus
+  semver forms for `v*` tags (e.g. `v1.2.3`, `1.2.3`, `1.2`), and `sha-<commit>`.
 
 ## Environment variables
 
@@ -192,9 +229,10 @@ Errors use the uniform shape `{"error": {"code", "message"}}`.
     (Netscape format) and set `YTDLP_COOKIES_FILE=/path/to/cookies.txt`, or set
     `YTDLP_COOKIES_FROM_BROWSER=chrome` (or `firefox`, `edge`, `safari`, …) on a
     machine where that browser is logged in to YouTube.
-  - Update the bundled yt-dlp: `.venv/bin/pip install -U yt-dlp` (or try the
-    nightly: `.venv/bin/pip install --pre -U yt-dlp`). The app imports the
-    pip-installed package, so a stale system `yt-dlp` binary is never used.
+  - Update the bundled yt-dlp: `.venv/bin/pip install -U "yt-dlp[default]"`
+    (or try the nightly: `.venv/bin/pip install --pre -U "yt-dlp[default]"`).
+    The app imports the pip-installed package, so a stale system `yt-dlp`
+    binary is never used.
   - Stubborn videos can also use a PO-token provider plugin
     (`bgutil-ytdlp-pot-provider`) installed into the same venv; yt-dlp loads
     plugins automatically. See the yt-dlp PO Token Guide.

@@ -5,4 +5,4 @@ httpx>=0.27
 cryptography>=42
 python-dotenv>=1.0
 python-multipart>=0.0.9
-yt-dlp>=2026.12.12
+yt-dlp[default]>=2026.12.12
